@@ -136,6 +136,13 @@
             "type": "text",
             "label": "Title",
             "key": "componentsTitle"
+          },
+          {
+            "type": "boolean",
+            "label": "Always stay visible",
+            "key": "componentsSticky",
+            "defaultValue": false,
+            "info": "The column sticks to the left or right edge of the table instead of scrolling out of view."
           }
         ]
       },

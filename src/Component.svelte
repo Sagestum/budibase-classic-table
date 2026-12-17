@@ -22,6 +22,7 @@
   export let showTooltip = true
   export let componentsAfter
   export let componentsTitle
+  export let componentsSticky = false
 
   const component = getContext("component")
   const context = getContext("context")
@@ -65,6 +66,7 @@
   let rootElement
   let tableElement
   let fillMaxHeight
+  let selectColumnWidth = 0
   let tooltipTarget
   let tooltipTimeout
 
@@ -90,6 +92,7 @@
   )
   $: fields = Object.keys(schema)
   $: rows = fields.length ? data : []
+  $: pinnedLeft = canSelectRows ? selectColumnWidth : 0
   $: canSelectRows =
     allowSelectRows &&
     ["table", "viewV2"].includes(dataProvider?.datasource?.type)
@@ -740,7 +743,7 @@
       class="wrapper"
       class:wrapper--quiet={quiet}
       class:wrapper--compact={compact}
-      style="--row-height: {rowHeight}px; --header-height: {HEADER_HEIGHT}px;"
+      style="--row-height: {rowHeight}px; --header-height: {HEADER_HEIGHT}px; --pinned-left: {pinnedLeft}px;"
     >
       <div
         class="spectrum-Table"
@@ -757,6 +760,7 @@
             {#if canSelectRows}
               <div
                 class="spectrum-Table-headCell spectrum-Table-headCell--divider spectrum-Table-headCell--edit"
+                bind:offsetWidth={selectColumnWidth}
               >
                 <input
                   type="checkbox"
@@ -774,6 +778,7 @@
                 class:spectrum-Table-headCell--alignRight={schema[field]
                   .align === "Right"}
                 class:is-sortable={schema[field].sortable !== false}
+                class:is-pinned={schema[field].custom && componentsSticky}
                 on:click={() => sortBy(schema[field])}
               >
                 <div class="title" title={schema[field].custom ? "" : field}>
@@ -827,6 +832,7 @@
                     class="spectrum-Table-cell spectrum-Table-cell--divider"
                     class:spectrum-Table-cell--dividerLeft={schema[field]
                       .dividerLeft}
+                    class:is-pinned={componentsSticky}
                     style="{cellStyles[field]}{ruleStyles[idx]?.[field] || ''}"
                   >
                     <RowContext {row}>
@@ -984,6 +990,7 @@
   .wrapper {
     position: relative;
     --table-bg: var(--spectrum-global-color-gray-50);
+    --pinned-bg: var(--table-bg);
     --table-border: 1px solid var(--spectrum-alias-border-color-mid);
     --cell-padding: var(--spectrum-global-dimension-size-250);
     overflow: auto;
@@ -991,6 +998,7 @@
   }
   .wrapper--quiet {
     --table-bg: var(--spectrum-alias-background-color-transparent);
+    --pinned-bg: var(--spectrum-alias-background-color-secondary);
   }
   .wrapper--compact {
     --cell-padding: var(--spectrum-global-dimension-size-150);
@@ -1191,6 +1199,22 @@
   }
   .spectrum-Table-cell--dividerLeft {
     border-left: 1px solid var(--spectrum-alias-border-color-mid);
+  }
+  /* The components column stays where it is, but sticks to the left or right
+     edge instead of scrolling out of view */
+  .spectrum-Table-headCell.is-pinned,
+  .spectrum-Table-cell.is-pinned {
+    position: sticky;
+    left: var(--pinned-left, 0);
+    right: 0;
+  }
+  .spectrum-Table-headCell.is-pinned {
+    z-index: 3;
+  }
+  .spectrum-Table-cell.is-pinned {
+    z-index: 1;
+    /* Other cells scroll below it, so it must not be transparent */
+    background-color: var(--pinned-bg);
   }
   .spectrum-Table-cell--edit {
     position: sticky;

@@ -40,7 +40,8 @@ A Budibase version that runs Svelte 5 plugins (`schema.metadata.svelteMajor: 5`)
 - `On Row Click` actions with the clicked row as context.
 - Components placed inside the table are rendered as an extra column for every row and can
   bind to the row. By default it is the first column; "Show after column" moves it behind any
-  other column, and it can get a title.
+  other column, and it can get a title. With "Always stay visible" the column sticks to the left
+  or right edge while scrolling sideways, so buttons are always in reach.
 
 ## Build
 ```
