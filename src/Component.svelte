@@ -33,6 +33,8 @@
   const TOOLTIP_DELAY = 600
   const TOOLTIP_GAP = 6
   const MIN_COLUMN_WIDTH = 40
+  const MIN_FILL_HEIGHT = 200
+  const FILL_BOTTOM_GAP = 16
   const WIDTHS_KEY = `classic-table-widths-${$component.id}`
   const RULE_COUNT = 5
   const CUSTOM_COLUMN = `custom-${Math.random()}`
@@ -60,6 +62,9 @@
   let resizing
   let tooltip
   let tooltipElement
+  let rootElement
+  let tableElement
+  let fillMaxHeight
   let tooltipTarget
   let tooltipTimeout
 
@@ -93,8 +98,9 @@
   $: hasResized = fields.some(field => resizedWidths[field])
   $: gridStyle = getGridStyle(fields, schema, canSelectRows, resizedWidths)
   $: heightStyle = fillSpace
-    ? ""
+    ? getFillStyle(fillMaxHeight)
     : getHeightStyle(rows.length, rowCount, rowHeight)
+  $: scheduleFillHeight(fillSpace, rows, showSearch)
   $: cellStyles = computeCellStyles(schema)
   $: rules = getRules($$props)
   $: ruleStyles = computeRuleStyles(rules, rows, fields)
@@ -258,6 +264,50 @@
       return ""
     }
     return `height: ${HEADER_HEIGHT + rowCount * rowHeight}px;`
+  }
+
+  const getFillStyle = maxHeight => {
+    return maxHeight ? `max-height: ${maxHeight}px;` : ""
+  }
+
+  const getScrollParent = element => {
+    let parent = element.parentElement
+    while (parent && parent !== document.body) {
+      const overflowY = getComputedStyle(parent).overflowY
+      if (["auto", "scroll", "overlay"].includes(overflowY)) {
+        return parent
+      }
+      parent = parent.parentElement
+    }
+    return null
+  }
+
+  // Without a parent of fixed height the table would grow with its rows and
+  // the page would scroll instead, which hides the horizontal scrollbar at the
+  // very bottom. So the table never gets taller than the visible area below
+  // its top, measured as if the page were scrolled to the very top.
+  const updateFillHeight = () => {
+    if (!fillSpace || !tableElement || !rootElement) {
+      fillMaxHeight = null
+      return
+    }
+    const scroller = getScrollParent(rootElement)
+    const scrollTop = scroller ? scroller.scrollTop : window.scrollY
+    const viewBottom = scroller
+      ? Math.min(window.innerHeight, scroller.getBoundingClientRect().bottom)
+      : window.innerHeight
+    const table = tableElement.getBoundingClientRect()
+    const below = rootElement.getBoundingClientRect().bottom - table.bottom
+    const top = table.top + scrollTop
+    fillMaxHeight = Math.max(
+      MIN_FILL_HEIGHT,
+      Math.floor(viewBottom - top - below - FILL_BOTTOM_GAP)
+    )
+  }
+
+  const scheduleFillHeight = async () => {
+    await tick()
+    updateFillHeight()
   }
 
   const computeCellStyles = schema => {
@@ -645,10 +695,11 @@
   })
 </script>
 
-<svelte:window on:scroll|capture={hideTooltip} />
+<svelte:window on:scroll|capture={hideTooltip} on:resize={updateFillHeight} />
 
 <div use:styleable={$component.styles} class="classic-table {size || ''}"
   class:fill={fillSpace}
+  bind:this={rootElement}
 >
   <Provider {actions} data={dataContext}>
     {#if showSearch}
@@ -696,6 +747,7 @@
         class:no-scroll={!rowCount && !fillSpace}
         class:has-resized={hasResized}
         style="{heightStyle}{gridStyle}"
+        bind:this={tableElement}
         on:mouseover={onMouseOver}
         on:mouseleave={hideTooltip}
         on:mousedown={hideTooltip}
@@ -847,6 +899,9 @@
     height: 100%;
     min-width: 0;
     min-height: 0;
+    /* The width comes from the parent only: wide columns must not stretch
+       the component and its parents, the table scrolls sideways instead */
+    contain: inline-size;
   }
   .fill .search-bar,
   .fill .row-count {
@@ -854,6 +909,7 @@
   }
   .fill .spectrum-Table {
     flex: 1 1 auto;
+    min-width: 0;
     min-height: 0;
     align-content: start;
   }
