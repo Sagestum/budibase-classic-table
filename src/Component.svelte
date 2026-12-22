@@ -79,8 +79,8 @@
 
   $: snippets = $context.snippets
   $: hasChildren = $component.children
-  $: data = dataProvider?.rows || []
   $: fullSchema = dataProvider?.schema ?? {}
+  $: data = sortRows(dataProvider?.rows || [], sortColumn, sortOrder)
   $: primaryDisplay = dataProvider?.primaryDisplay
   $: fieldList = getFields(fullSchema, columns, primaryDisplay)
   $: schema = getFilteredSchema(
@@ -451,6 +451,61 @@
       })
       return styles
     })
+  }
+
+  const isEmpty = value => value == null || value === ""
+
+  const toComparable = value => {
+    if (typeof value === "number" || typeof value === "boolean") {
+      return Number(value)
+    }
+    if (typeof value === "string" && value.trim() !== "") {
+      const number = Number(value)
+      if (!isNaN(number)) {
+        return number
+      }
+      // ISO dates (as stored by datetime fields) compare by time
+      if (/^\d{4}-\d{2}-\d{2}/.test(value)) {
+        const time = Date.parse(value)
+        if (!isNaN(time)) {
+          return time
+        }
+      }
+    }
+    return value
+  }
+
+  const compareValues = (a, b) => {
+    const left = toComparable(a)
+    const right = toComparable(b)
+    if (typeof left === "number" && typeof right === "number") {
+      return left - right
+    }
+    return String(a).localeCompare(String(b), undefined, {
+      numeric: true,
+      sensitivity: "base",
+    })
+  }
+
+  // The loaded rows are also sorted here, because newer Budibase versions
+  // ignore SetDataProviderSorting once the data provider has a sort
+  const sortRows = (rows, column, order) => {
+    if (!column) {
+      return rows
+    }
+    const direction = order === "Descending" ? -1 : 1
+    return rows
+      .map((row, index) => ({ row, index }))
+      .sort((a, b) => {
+        const valueA = a.row[column]
+        const valueB = b.row[column]
+        // Empty values always go last, whatever the direction
+        if (isEmpty(valueA) || isEmpty(valueB)) {
+          return isEmpty(valueA) - isEmpty(valueB) || a.index - b.index
+        }
+        return direction * compareValues(valueA, valueB) || a.index - b.index
+      })
+      .map(({ row }) => row)
   }
 
   // Sorting is delegated to the data provider so it covers all pages

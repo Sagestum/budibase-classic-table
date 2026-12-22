@@ -1,6 +1,6 @@
 {
   "name": "budibase-classic-table",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Classic table component with search for budibase",
   "license": "MIT",
   "svelte": "index.js",
